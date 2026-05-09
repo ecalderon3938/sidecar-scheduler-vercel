@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sidecar Health — Booth Meeting Scheduler</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap');
+
+  :root {
+    --navy: #0D1B2A;
+    --teal: #00B4B4;
+    --teal-dark: #008A8A;
+    --cream: #F8F4EE;
+    --warm-gray: #E8E2D9;
+    --border: #DDD8D0;
+    --text-dark: #1A1A2E;
+    --text-mid: #4A5568;
+    --text-light: #8A95A3;
+    --success: #22C55E;
+    --white: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--text-dark);
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--navy);
+    padding: 20px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-mark {
+    width: 38px; height: 38px;
+    background: var(--teal);
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px; color: var(--navy);
+  }
+  .logo-text { font-family: 'DM Serif Display', serif; font-size: 19px; color: white; }
+  .logo-text span { color: var(--teal); }
+  .header-badge {
+    background: rgba(0,180,180,0.15);
+    border: 1px solid rgba(0,180,180,0.4);
+    color: var(--teal);
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+
+  /* CONTAINER */
+  .container { max-width: 900px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  /* SCREENS */
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* PROGRESS */
+  .progress { display: flex; align-items: center; gap: 6px; margin-bottom: 36px; }
+  .ps { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--text-light); font-weight: 500; }
+  .ps.active { color: var(--navy); font-weight: 600; }
+  .ps.done { color: var(--teal); }
+  .pd { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text-light); flex-shrink: 0; }
+  .ps.active .pd { border-color: var(--teal); color: var(--teal); background: rgba(0,180,180,0.08); }
+  .ps.done .pd { border-color: var(--teal); background: var(--teal); color: white; font-size: 13px; }
+  .pl { flex: 1; height: 2px; background: var(--border); border-radius: 2px; max-width: 50px; }
+  .pl.done { background: var(--teal); }
+
+  /* PAGE TITLES */
+  .page-title { font-family: 'DM Serif Display', serif; font-size: 34px; color: var(--navy); margin-bottom: 6px; line-height: 1.2; }
+  .page-sub { color: var(--text-mid); font-size: 15px; margin-bottom: 36px; font-weight: 300; }
+  .section-label { font-size: 10px; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase; color: var(--teal); margin-bottom: 12px; }
+
+  /* EVENT CARDS */
+  .event-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 30px; }
+  @media (max-width: 580px) { .event-cards { grid-template-columns: 1fr; } }
+  .event-card {
+    background: white; border: 2px solid var(--border); border-radius: 16px; padding: 26px;
+    cursor: pointer; transition: all 0.18s ease; position: relative; overflow: hidden;
+  }
+  .event-card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--teal); transform: scaleX(0); transition: transform 0.18s ease; }
+  .event-card:hover { border-color: rgba(0,180,180,0.5); box-shadow: 0 6px 24px rgba(0,180,180,0.08); transform: translateY(-2px); }
+  .event-card:hover::after, .event-card.sel::after { transform: scaleX(1); }
+  .event-card.sel { border-color: var(--teal); background: #F0FAFA; }
+  .ev-badge { display: inline-block; background: var(--navy); color: var(--teal); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 9px; border-radius: 5px; margin-bottom: 12px; }
+  .ev-name { font-family: 'DM Serif Display', serif; font-size: 19px; color: var(--navy); margin-bottom: 8px; line-height: 1.25; }
+  .ev-meta { color: var(--text-mid); font-size: 13px; margin-bottom: 3px; }
+  .check { position: absolute; top: 18px; right: 18px; width: 24px; height: 24px; background: var(--teal); border-radius: 50%; display: none; align-items: center; justify-content: center; color: white; font-size: 13px; font-weight: 700; }
+  .event-card.sel .check { display: flex; }
+
+  /* DATE TABS */
+  .date-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+  .dt { padding: 9px 18px; border: 2px solid var(--border); border-radius: 9px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-mid); background: white; transition: all 0.12s ease; font-family: 'DM Sans', sans-serif; }
+  .dt:hover { border-color: var(--teal); color: var(--teal); }
+  .dt.active { border-color: var(--teal); background: var(--teal); color: white; }
+
+  /* SLOTS */
+  .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 28px; }
+  .slot {
+    padding: 13px 10px; border: 2px solid var(--border); border-radius: 11px;
+    cursor: pointer; background: white; text-align: center; transition: all 0.12s ease;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .slot:hover:not(.booked) { border-color: var(--teal); box-shadow: 0 3px 12px rgba(0,180,180,0.1); }
+  .slot.sel { border-color: var(--teal); background: var(--teal); }
+  .slot.booked { opacity: 0.38; cursor: not-allowed; background: var(--warm-gray); }
+  .slot-t { font-size: 13px; font-weight: 600; color: var(--navy); }
+  .slot.sel .slot-t { color: white; }
+  .slot-a { font-size: 11px; color: var(--success); margin-top: 2px; font-weight: 500; }
+  .slot.sel .slot-a { color: rgba(255,255,255,0.75); }
+  .slot.booked .slot-a { color: var(--text-light); }
+
+  /* FORM */
+  .summary-box { background: var(--navy); border-radius: 13px; padding: 18px 22px; margin-bottom: 26px; display: flex; gap: 22px; flex-wrap: wrap; }
+  .si { color: rgba(255,255,255,0.55); font-size: 12px; }
+  .si strong { color: white; display: block; font-size: 14px; margin-top: 2px; font-weight: 600; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 22px; }
+  @media (max-width: 580px) { .form-grid { grid-template-columns: 1fr; } }
+  .fg { display: flex; flex-direction: column; gap: 5px; }
+  .fg.full { grid-column: 1 / -1; }
+  .fg label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-mid); }
+  .fg input, .fg select {
+    padding: 11px 13px; border: 2px solid var(--border); border-radius: 9px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text-dark);
+    background: white; outline: none; transition: border-color 0.12s ease;
+  }
+  .fg input:focus, .fg select:focus { border-color: var(--teal); }
+  .fg input::placeholder { color: var(--text-light); }
+
+  /* BUTTONS */
+  .btn-p {
+    background: var(--teal); color: white; border: none;
+    padding: 14px 32px; border-radius: 11px; font-family: 'DM Sans', sans-serif;
+    font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.12s ease;
+  }
+  .btn-p:hover { background: #00CECE; transform: translateY(-1px); box-shadow: 0 5px 18px rgba(0,180,180,0.28); }
+  .btn-p:disabled { opacity: 0.38; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-g {
+    background: transparent; color: var(--text-mid); border: 2px solid var(--border);
+    padding: 12px 26px; border-radius: 11px; font-family: 'DM Sans', sans-serif;
+    font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.12s ease; margin-right: 10px;
+  }
+  .btn-g:hover { border-color: var(--text-mid); color: var(--text-dark); }
+
+  /* CONFIRM */
+  .confirm-wrap { background: white; border-radius: 20px; padding: 48px; text-align: center; box-shadow: 0 4px 30px rgba(0,0,0,0.05); }
+  .confirm-icon { width: 68px; height: 68px; background: var(--teal); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 22px; font-size: 28px; color: white; animation: pop 0.4s cubic-bezier(0.175,0.885,0.32,1.275); }
+  @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .confirm-title { font-family: 'DM Serif Display', serif; font-size: 26px; color: var(--navy); margin-bottom: 8px; }
+  .confirm-sub { color: var(--text-mid); font-size: 14px; margin-bottom: 30px; }
+  .confirm-details { background: var(--cream); border-radius: 13px; padding: 22px; text-align: left; margin-bottom: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .cd label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text-light); display: block; margin-bottom: 3px; }
+  .cd span { font-size: 14px; font-weight: 600; color: var(--navy); }
+
+  /* ADMIN */
+  .admin-toggle { position: fixed; bottom: 22px; right: 22px; background: var(--navy); color: var(--teal); border: 1px solid rgba(0,180,180,0.4); padding: 9px 16px; border-radius: 9px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; letter-spacing: 0.5px; z-index: 200; }
+  .admin-overlay { display: none; position: fixed; inset: 0; background: rgba(13,27,42,0.8); z-index: 300; overflow-y: auto; padding: 30px 16px; }
+  .admin-overlay.open { display: block; }
+  .admin-box { background: white; max-width: 1000px; margin: 0 auto; border-radius: 18px; padding: 32px; }
+  .admin-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+  .admin-hdr h2 { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--navy); }
+  .close-x { background: var(--warm-gray); border: none; width: 34px; height: 34px; border-radius: 7px; cursor: pointer; font-size: 17px; color: var(--text-mid); }
+  .filter-row { display: flex; gap: 7px; margin-bottom: 18px; flex-wrap: wrap; }
+  .ftab { padding: 5px 13px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; background: white; color: var(--text-mid); font-weight: 500; }
+  .ftab.active { background: var(--navy); color: white; border-color: var(--navy); }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 700px; }
+  thead tr th { background: var(--navy); color: white; padding: 11px 13px; text-align: left; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; font-weight: 600; }
+  thead tr th:first-child { border-radius: 7px 0 0 7px; }
+  thead tr th:last-child { border-radius: 0 7px 7px 0; }
+  tbody tr td { padding: 11px 13px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-dark); }
+  tbody tr:hover td { background: var(--cream); }
+  .state-pill { background: var(--navy); color: var(--teal); padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+  .export-btn { background: var(--teal); color: white; border: none; padding: 9px 20px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 18px; }
+  .empty { text-align: center; color: var(--text-light); padding: 36px; font-size: 14px; }
+
+  /* LOADING */
+  .loading { display: flex; align-items: center; gap: 10px; color: var(--text-mid); font-size: 14px; padding: 20px 0; }
+  .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--teal); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .err { color: #E53E3E; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-mark">S</div>
+    <div class="logo-text">Sidecar <span>Health</span></div>
+  </div>
+  <div class="header-badge">Booth Meeting Scheduler</div>
+</div>
+
+<div class="container">
+
+  <!-- STEP 1 -->
+  <div class="screen active" id="s1">
+    <div class="progress">
+      <div class="ps active"><div class="pd">1</div>Event</div>
+      <div class="pl"></div>
+      <div class="ps"><div class="pd">2</div>Time Slot</div>
+      <div class="pl"></div>
+      <div class="ps"><div class="pd">3</div>Your Info</div>
+    </div>
+    <h1 class="page-title">Schedule a Booth Meeting</h1>
+    <p class="page-sub">Choose your conference, pick an open slot, and our team will be ready for you on the floor.</p>
+    <div class="section-label">Select Conference</div>
+    <div class="event-cards">
+      <div class="event-card" onclick="pickEvent('national')" id="c-national">
+        <div class="check">&#10003;</div>
+        <div class="ev-badge">National</div>
+        <div class="ev-name">SHRM Annual Conference 2026</div>
+        <div class="ev-meta">&#128197; June 16–19, 2026</div>
+        <div class="ev-meta">&#128205; Orange County Convention Center, Orlando FL</div>
+      </div>
+      <div class="event-card" onclick="pickEvent('fl')" id="c-fl">
+        <div class="check">&#10003;</div>
+        <div class="ev-badge">Florida State</div>
+        <div class="ev-name">HR Florida Conference &amp; Expo 2026</div>
+        <div class="ev-meta">&#128197; Aug 30 – Sept 1, 2026</div>
+        <div class="ev-meta">&#128205; Gaylord Palms Resort, Kissimmee FL</div>
+      </div>
+    </div>
+    <button class="btn-p" id="btn1" onclick="goTo(2)" disabled>Continue to Time Slots &rarr;</button>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="screen" id="s2">
+    <div class="progress">
+      <div class="ps done"><div class="pd">&#10003;</div>Event</div>
+      <div class="pl done"></div>
+      <div class="ps active"><div class="pd">2</div>Time Slot</div>
+      <div class="pl"></div>
+      <div class="ps"><div class="pd">3</div>Your Info</div>
+    </div>
+    <h1 class="page-title">Pick a Time Slot</h1>
+    <p class="page-sub">Select a day then choose a 15-minute window. Each slot holds 2 meetings — spots shown in real time.</p>
+    <div id="slots-loading" class="loading" style="display:none;"><div class="spinner"></div> Loading availability…</div>
+    <div id="slots-content">
+      <div class="section-label">Select Day</div>
+      <div class="date-tabs" id="date-tabs"></div>
+      <div class="section-label">Available Times</div>
+      <div class="slots-grid" id="slots-grid"></div>
+    </div>
+    <button class="btn-g" onclick="goTo(1)">&larr; Back</button>
+    <button class="btn-p" id="btn2" onclick="goTo(3)" disabled>Continue &rarr;</button>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="screen" id="s3">
+    <div class="progress">
+      <div class="ps done"><div class="pd">&#10003;</div>Event</div>
+      <div class="pl done"></div>
+      <div class="ps done"><div class="pd">&#10003;</div>Time Slot</div>
+      <div class="pl done"></div>
+      <div class="ps active"><div class="pd">3</div>Your Info</div>
+    </div>
+    <h1 class="page-title">Your Contact Info</h1>
+    <p class="page-sub">We'll have our team ready at the Sidecar Health booth when you arrive.</p>
+    <div class="summary-box" id="summary"></div>
+    <div class="form-grid">
+      <div class="fg"><label>First Name *</label><input id="f-first" placeholder="Jane"></div>
+      <div class="fg"><label>Last Name *</label><input id="f-last" placeholder="Smith"></div>
+      <div class="fg"><label>Company *</label><input id="f-company" placeholder="Acme Corp"></div>
+      <div class="fg"><label>Job Title</label><input id="f-title" placeholder="HR Director"></div>
+      <div class="fg"><label>Work Email *</label><input type="email" id="f-email" placeholder="jane@acmecorp.com"></div>
+      <div class="fg"><label>Phone</label><input type="tel" id="f-phone" placeholder="(555) 123-4567"></div>
+      <div class="fg">
+        <label>State *</label>
+        <select id="f-state">
+          <option value="">Select state…</option>
+          <option>Alabama</option><option>Alaska</option><option>Arizona</option><option>Arkansas</option>
+          <option>California</option><option>Colorado</option><option>Connecticut</option><option>Delaware</option>
+          <option>Florida</option><option>Georgia</option><option>Hawaii</option><option>Idaho</option>
+          <option>Illinois</option><option>Indiana</option><option>Iowa</option><option>Kansas</option>
+          <option>Kentucky</option><option>Louisiana</option><option>Maine</option><option>Maryland</option>
+          <option>Massachusetts</option><option>Michigan</option><option>Minnesota</option><option>Mississippi</option>
+          <option>Missouri</option><option>Montana</option><option>Nebraska</option><option>Nevada</option>
+          <option>New Hampshire</option><option>New Jersey</option><option>New Mexico</option><option>New York</option>
+          <option>North Carolina</option><option>North Dakota</option><option>Ohio</option><option>Oklahoma</option>
+          <option>Oregon</option><option>Pennsylvania</option><option>Rhode Island</option><option>South Carolina</option>
+          <option>South Dakota</option><option>Tennessee</option><option>Texas</option><option>Utah</option>
+          <option>Vermont</option><option>Virginia</option><option>Washington</option><option>West Virginia</option>
+          <option>Wisconsin</option><option>Wyoming</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Company Size</label>
+        <select id="f-size">
+          <option value="">Select size…</option>
+          <option>1–50 employees</option>
+          <option>51–250 employees</option>
+          <option>251–999 employees</option>
+          <option>1,000–4,999 employees</option>
+          <option>5,000+ employees</option>
+        </select>
+      </div>
+      <div class="fg full"><label>Prospect LinkedIn URL (optional)</label><input id="f-linkedin" placeholder="https://linkedin.com/in/janesmith" type="url"></div>
+      <div class="fg full"><label>What would you like to discuss? (optional)</label><input id="f-notes" placeholder="e.g. Benefits renewal, pricing, broker partnership…"></div>
+      <div class="fg full" style="border-top:2px solid var(--border);padding-top:16px;margin-top:4px;">
+        <label>SDR Name (your name) *</label>
+        <input id="f-sdr" placeholder="e.g. Todd Smith — who is booking this meeting?">
+      </div>
+    </div>
+    <div id="submit-err" class="err" style="display:none;"></div>
+    <button class="btn-g" onclick="goTo(2)">&larr; Back</button>
+    <button class="btn-p" id="btn3" onclick="submitBooking()">Confirm Meeting &rarr;</button>
+  </div>
+
+  <!-- STEP 4: Confirmation -->
+  <div class="screen" id="s4">
+    <div class="confirm-wrap">
+      <div class="confirm-icon">&#10003;</div>
+      <h2 class="confirm-title">You're on the calendar!</h2>
+      <p class="confirm-sub">Our team will be ready for you at the Sidecar Health booth.</p>
+      <div class="confirm-details" id="confirm-details"></div>
+      <button class="btn-g" onclick="resetAll()">Book Another Meeting</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Admin -->
+<button class="admin-toggle" onclick="openAdmin()">&#9889; Team View</button>
+
+<div class="admin-overlay" id="admin-overlay">
+  <div class="admin-box">
+    <div class="admin-hdr">
+      <h2>Booth Booking Dashboard</h2>
+      <button class="close-x" onclick="closeAdmin()">&#10005;</button>
+    </div>
+    <div class="filter-row">
+      <div class="ftab active" onclick="setFilter('all',this)">All Bookings</div>
+      <div class="ftab" onclick="setFilter('national',this)">SHRM National</div>
+      <div class="ftab" onclick="setFilter('fl',this)">HR Florida</div>
+    </div>
+    <div id="admin-loading" class="loading" style="display:none;"><div class="spinner"></div> Loading bookings…</div>
+    <div class="tbl-wrap"><div id="admin-table"></div></div>
+    <button class="export-btn" onclick="exportCSV()">&#8595; Export CSV</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'sh_booth_bookings_2026';
+const SHARED = true;
+
+const MAX_PER_SLOT = 2;
+
+function gen15min(start, end) {
+  const slots = [];
+  let [sh, sm, sap] = start.match(/(\d+):(\d+) (\w+)/).slice(1);
+  let [eh, em, eap] = end.match(/(\d+):(\d+) (\w+)/).slice(1);
+  let h = parseInt(sh), m = parseInt(sm), ap = sap;
+  const toMins = (hh, mm, a) => (parseInt(hh) % 12 + (a === 'PM' ? 12 : 0)) * 60 + parseInt(mm);
+  const endMins = toMins(eh, em, eap);
+  while (toMins(h, m, ap) < endMins) {
+    const hh = h % 12 === 0 ? 12 : h % 12;
+    slots.push(`${hh}:${String(m).padStart(2,'0')} ${ap}`);
+    m += 15;
+    if (m >= 60) { m -= 60; h++; if (h === 12) ap = 'PM'; if (h === 24) { h = 0; ap = 'AM'; } }
+  }
+  return slots;
+}
+
+const EVENTS = {
+  national: {
+    name: 'SHRM Annual 2026', short: 'National',
+    dates: [
+      { label: 'Tue Jun 16', key: '2026-06-16', slots: gen15min('4:30 PM','7:00 PM') },
+      { label: 'Wed Jun 17', key: '2026-06-17', slots: [...gen15min('8:30 AM','12:00 PM'), ...gen15min('1:00 PM','4:30 PM')] },
+      { label: 'Thu Jun 18', key: '2026-06-18', slots: [...gen15min('8:30 AM','12:00 PM'), ...gen15min('1:00 PM','3:00 PM')] }
+    ]
+  },
+  fl: {
+    name: 'HR Florida 2026', short: 'FL State',
+    dates: [
+      { label: 'Mon Aug 31', key: '2026-08-31', slots: [...gen15min('10:00 AM','12:00 PM'), ...gen15min('12:00 PM','4:00 PM'), ...gen15min('5:30 PM','7:00 PM')] },
+      { label: 'Tue Sep 1',  key: '2026-09-01', slots: gen15min('9:00 AM','4:00 PM') }
+    ]
+  }
+};
+
+let selEvent = null, selDate = null, selSlot = null;
+let bookings = [];
+let adminFilter = 'all';
+
+// --- STORAGE ---
+async function loadBookings() {
+  try {
+    const res = await window.storage.get(STORAGE_KEY, SHARED);
+    bookings = res ? JSON.parse(res.value) : [];
+  } catch(e) { bookings = []; }
+}
+
+async function saveBookings() {
+  try { await window.storage.set(STORAGE_KEY, JSON.stringify(bookings), SHARED); } catch(e) {}
+}
+
+// --- NAV ---
+function goTo(n) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('s'+n).classList.add('active');
+  if (n === 2) initSlots();
+  if (n === 3) renderSummary();
+  window.scrollTo(0,0);
+}
+
+// --- STEP 1 ---
+function pickEvent(id) {
+  selEvent = id; selDate = null; selSlot = null;
+  document.querySelectorAll('.event-card').forEach(c => c.classList.remove('sel'));
+  document.getElementById('c-'+id).classList.add('sel');
+  document.getElementById('btn1').disabled = false;
+}
+
+// --- STEP 2 ---
+async function initSlots() {
+  document.getElementById('slots-loading').style.display = 'flex';
+  document.getElementById('slots-content').style.display = 'none';
+  await loadBookings();
+  document.getElementById('slots-loading').style.display = 'none';
+  document.getElementById('slots-content').style.display = 'block';
+  renderDateTabs();
+}
+
+function renderDateTabs() {
+  const ev = EVENTS[selEvent];
+  const tabs = document.getElementById('date-tabs');
+  tabs.innerHTML = '';
+  ev.dates.forEach(d => {
+    const b = document.createElement('div');
+    b.className = 'dt' + (selDate === d.key ? ' active' : '');
+    b.textContent = d.label;
+    b.onclick = () => {
+      selDate = d.key; selSlot = null;
+      document.getElementById('btn2').disabled = true;
+      document.querySelectorAll('.dt').forEach(t => t.classList.remove('active'));
+      b.classList.add('active');
+      renderSlotGrid(d);
+    };
+    tabs.appendChild(b);
+  });
+  const grid = document.getElementById('slots-grid');
+  if (selDate) {
+    const d = ev.dates.find(x => x.key === selDate);
+    if (d) renderSlotGrid(d);
+  } else {
+    grid.innerHTML = '<div style="color:var(--text-light);font-size:13px;grid-column:1/-1;">&larr; Select a day above to see available times</div>';
+  }
+}
+
+function renderSlotGrid(dateObj) {
+  const grid = document.getElementById('slots-grid');
+  grid.innerHTML = '';
+  dateObj.slots.forEach(slot => {
+    const key = selEvent + '|' + dateObj.key + '|' + slot;
+    const count = bookings.filter(b => b.slotKey === key).length;
+    const full = count >= MAX_PER_SLOT;
+    const remaining = MAX_PER_SLOT - count;
+    const isSel = selSlot === slot && selDate === dateObj.key;
+    const el = document.createElement('div');
+    el.className = 'slot' + (full ? ' booked' : '') + (isSel ? ' sel' : '');
+    const availText = full ? 'Full' : (remaining === 1 ? '1 spot left' : remaining + ' spots left');
+    el.innerHTML = '<div class="slot-t">'+slot+'</div><div class="slot-a">'+availText+'</div>';
+    if (!full) {
+      el.onclick = () => { selSlot = slot; document.getElementById('btn2').disabled = false; renderSlotGrid(dateObj); };
+    }
+    grid.appendChild(el);
+  });
+}
+
+// --- STEP 3 ---
+function renderSummary() {
+  const ev = EVENTS[selEvent];
+  const d = ev.dates.find(x => x.key === selDate);
+  document.getElementById('summary').innerHTML =
+    '<div class="si">Conference<strong>'+ev.name+'</strong></div>'+
+    '<div class="si">Date<strong>'+d.label+'</strong></div>'+
+    '<div class="si">Time<strong>'+selSlot+'</strong></div>'+
+    '<div class="si">Duration<strong>15 minutes</strong></div>';
+}
+
+async function submitBooking() {
+  const first   = document.getElementById('f-first').value.trim();
+  const last    = document.getElementById('f-last').value.trim();
+  const company = document.getElementById('f-company').value.trim();
+  const email   = document.getElementById('f-email').value.trim();
+  const state   = document.getElementById('f-state').value;
+  const sdr     = document.getElementById('f-sdr').value.trim();
+  const errEl   = document.getElementById('submit-err');
+
+  if (!first || !last || !company || !email || !state || !sdr) {
+    errEl.textContent = 'Please fill in all required fields marked with *.';
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+
+  const btn = document.getElementById('btn3');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  await loadBookings();
+  const slotKey = selEvent + '|' + selDate + '|' + selSlot;
+  const slotCount = bookings.filter(b => b.slotKey === slotKey).length;
+  if (slotCount >= MAX_PER_SLOT) {
+    errEl.textContent = 'Sorry, that slot just filled up. Please go back and choose another time.';
+    errEl.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Confirm Meeting →';
+    return;
+  }
+
+  const ev = EVENTS[selEvent];
+  const dateObj = ev.dates.find(x => x.key === selDate);
+  const booking = {
+    id: Date.now(),
+    slotKey,
+    eventId: selEvent,
+    event: ev.name,
+    date: dateObj.label,
+    time: selSlot,
+    first, last, company,
+    title:    document.getElementById('f-title').value.trim(),
+    email,
+    phone:    document.getElementById('f-phone').value.trim(),
+    state,
+    size:     document.getElementById('f-size').value,
+    linkedin: document.getElementById('f-linkedin').value.trim(),
+    notes:    document.getElementById('f-notes').value.trim(),
+    sdr,
+    bookedAt: new Date().toLocaleString()
+  };
+
+  bookings.push(booking);
+  await saveBookings();
+
+  document.getElementById('confirm-details').innerHTML =
+    '<div class="cd"><label>Name</label><span>'+first+' '+last+'</span></div>'+
+    '<div class="cd"><label>Company</label><span>'+company+'</span></div>'+
+    '<div class="cd"><label>Conference</label><span>'+ev.name+'</span></div>'+
+    '<div class="cd"><label>Date &amp; Time</label><span>'+dateObj.label+' at '+selSlot+'</span></div>'+
+    '<div class="cd"><label>State</label><span>'+state+'</span></div>'+
+    '<div class="cd"><label>Email</label><span>'+email+'</span></div>'+
+    '<div class="cd"><label>Booked by (SDR)</label><span>'+sdr+'</span></div>';
+
+  goTo(4);
+}
+
+function resetAll() {
+  selEvent = null; selDate = null; selSlot = null;
+  document.querySelectorAll('.event-card').forEach(c => c.classList.remove('sel'));
+  document.getElementById('btn1').disabled = true;
+  ['f-first','f-last','f-company','f-title','f-email','f-phone','f-notes','f-linkedin','f-sdr'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('f-state').value='';
+  document.getElementById('f-size').value='';
+  document.getElementById('submit-err').style.display='none';
+  goTo(1);
+}
+
+// --- ADMIN ---
+async function openAdmin() {
+  document.getElementById('admin-overlay').classList.add('open');
+  document.getElementById('admin-loading').style.display = 'flex';
+  document.getElementById('admin-table').innerHTML = '';
+  await loadBookings();
+  document.getElementById('admin-loading').style.display = 'none';
+  renderAdminTable();
+}
+
+function closeAdmin() { document.getElementById('admin-overlay').classList.remove('open'); }
+
+function setFilter(val, el) {
+  adminFilter = val;
+  document.querySelectorAll('.ftab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderAdminTable();
+}
+
+function renderAdminTable() {
+  const wrap = document.getElementById('admin-table');
+  const rows = adminFilter === 'all' ? bookings : bookings.filter(b => b.eventId === adminFilter);
+  if (!rows.length) { wrap.innerHTML = '<div class="empty">No bookings yet for this filter.</div>'; return; }
+  wrap.innerHTML = '<table><thead><tr>'+
+    '<th>Name</th><th>Company</th><th>State</th><th>Booked By</th><th>Event</th><th>Date</th><th>Time</th><th>Email</th><th>LinkedIn</th><th>Size</th><th>Notes</th>'+
+    '</tr></thead><tbody>'+
+    rows.map(b => '<tr>'+
+      '<td>'+b.first+' '+b.last+'<br><small style="color:var(--text-light)">'+(b.title||'')+'</small></td>'+
+      '<td>'+b.company+'</td>'+
+      '<td><span class="state-pill">'+b.state.slice(0,2).toUpperCase()+'</span></td>'+
+      '<td style="font-size:12px;font-weight:600;color:var(--teal)">'+(b.sdr||'–')+'</td>'+
+      '<td style="font-size:12px">'+b.event+'</td>'+
+      '<td style="font-size:12px">'+b.date+'</td>'+
+      '<td><strong>'+b.time+'</strong></td>'+
+      '<td style="font-size:12px">'+b.email+'</td>'+
+      '<td style="font-size:12px">'+(b.linkedin ? '<a href="'+b.linkedin+'" target="_blank" style="color:var(--teal)">View</a>' : '–')+'</td>'+
+      '<td style="font-size:11px;color:var(--text-mid)">'+(b.size||'–')+'</td>'+
+      '<td style="font-size:12px;color:var(--text-mid)">'+(b.notes||'–')+'</td>'+
+    '</tr>').join('')+
+    '</tbody></table>';
+}
+
+function exportCSV() {
+  const headers = ['First','Last','Company','Title','Email','Phone','State','Size','LinkedIn','SDR (Booked By)','Event','Date','Time','Notes','Booked At'];
+  const rows = bookings.map(b =>
+    [b.first,b.last,b.company,b.title,b.email,b.phone,b.state,b.size,b.linkedin,b.sdr,b.event,b.date,b.time,b.notes,b.bookedAt]
+      .map(v => '"'+(v||'').replace(/"/g,'""')+'"').join(',')
+  );
+  const csv = [headers.join(','), ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'sidecar_booth_bookings_2026.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
