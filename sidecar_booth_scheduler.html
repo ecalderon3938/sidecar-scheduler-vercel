@@ -404,13 +404,23 @@ let adminFilter = 'all';
 // --- STORAGE ---
 async function loadBookings() {
   try {
-    const res = await window.storage.get(STORAGE_KEY, SHARED);
-    bookings = res ? JSON.parse(res.value) : [];
-  } catch(e) { bookings = []; }
+    const res = await fetch('/api/bookings');
+    if (!res.ok) throw new Error('Unable to load bookings');
+    bookings = await res.json();
+  } catch(e) {
+    bookings = [];
+  }
 }
 
-async function saveBookings() {
-  try { await window.storage.set(STORAGE_KEY, JSON.stringify(bookings), SHARED); } catch(e) {}
+async function saveBooking(booking) {
+  const res = await fetch('/api/bookings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(booking)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Unable to save booking');
+  return data;
 }
 
 // --- NAV ---
@@ -549,8 +559,16 @@ async function submitBooking() {
     bookedAt: new Date().toLocaleString()
   };
 
-  bookings.push(booking);
-  await saveBookings();
+  try {
+    await saveBooking(booking);
+    bookings.push(booking);
+  } catch(e) {
+    errEl.textContent = e.message || 'Sorry, we could not save that booking. Please try again.';
+    errEl.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Confirm Meeting →';
+    return;
+  }
 
   document.getElementById('confirm-details').innerHTML =
     '<div class="cd"><label>Name</label><span>'+first+' '+last+'</span></div>'+
